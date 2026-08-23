@@ -106,7 +106,7 @@
       localStorage.setItem(LOG_VISIBLE_KEY, '1');
     }
   });
-  logFilter.addEventListener('input', () => {
+  logFilter?.addEventListener('input', () => {
     const p = window.activeProject && window.activeProject.name;
     if (p) renderLogs(p);
   });

@@ -247,6 +247,25 @@ function handleProjectLogs(name, url, res) {
 async function handleProjectBuild(name, req, res) {
   if (req.method !== 'POST') return json(res, { error: 'method not allowed' }, 405);
   const projectPath = path.join(PROJECTS_DIR, name);
+  // If the project is currently running via dev/HMR (vite/next), skip the heavy
+  // `npm run build` — HMR already reflects file changes live and a build would
+  // force a full iframe reload, which is exactly the mantle loop.
+  try {
+    const { getRunningProjects, getActive } = require('./project-manager');
+    const running = getRunningProjects()[name];
+    const active = getActive();
+    const isActiveDev =
+      active && active.name === name && active.runType && active.runType !== 'static';
+    const isRunning = !!running;
+    if (isActiveDev || isRunning) {
+      // Probe package.json: if it has a `dev` script, we assume HMR is active.
+      const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');
+      const pkg = JSON.parse(pkgRaw);
+      if (pkg.scripts && pkg.scripts.dev) {
+        return json(res, { built: false, via: 'hmr', skipped: true }, 200);
+      }
+    }
+  } catch {}
   // If project has npm build script, prefer it (Vite/Next/etc.) — workshop general fix
   try {
     const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');

@@ -193,6 +193,8 @@ function renderProjectList() {
     const item = document.createElement('div');
     item.className =
       'project-item' + (activeProject && activeProject.name === p.name ? ' active' : '');
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
     const dotClass = projectDotClass(p.name);
     const typeLabel = `<span class="run-type">${p.runType || p.type || '—'}</span>`;
     item.innerHTML = `<span class="dot ${dotClass}"></span><span class="project-name">${p.name}</span>${typeLabel}<div class="project-item-actions"><button class="details-btn" data-name="${p.name}" title="Project details">&#8505;</button></div>`;
@@ -213,6 +215,9 @@ function renderProjectList() {
     const dotClass = projectDotClass(p.name);
     el.className = 'compact-project' + (dotClass ? ` ${dotClass}` : '');
     el.title = `${p.name}  (${p.runType || p.type || '—'})`;
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', `${p.name} — open project`);
     const abbr = (() => {
       const parts = p.name.split(/[-_]/).filter(Boolean);
       return parts
@@ -224,15 +229,52 @@ function renderProjectList() {
       .split('')
       .map((c) => `<span>${c}</span>`)
       .join('');
-    el.innerHTML = `<span class="dot ${dotClass}"></span><span class="compact-id" aria-hidden="true">${abbrHtml}</span><button class="compact-details" data-name="${p.name}" aria-label="Details">i</button>`;
+    el.innerHTML = `<span class="dot ${dotClass}"></span><span class="compact-id" aria-hidden="true">${abbrHtml}</span>`;
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.compact-details')) return;
       e.stopPropagation();
       handleProjectClick(p);
     });
-    el.querySelector('.compact-details').addEventListener('click', (e) => {
-      e.stopPropagation();
-      window.DetailsPanel.toggleProjectDetails(p.name);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleProjectClick(p);
+      } else if (e.key === 'Tab' && !e.shiftKey) {
+        e.preventDefault();
+        showCompactSideMenu(p, el, true);
+      } else if (e.key === 'Tab' && e.shiftKey) {
+        // Shift+Tab from row → previous row's i button
+        const compactProjects = [...document.querySelectorAll('.compact-project')];
+        const idx = compactProjects.indexOf(el);
+        if (idx > 0) {
+          e.preventDefault();
+          const prevEl = compactProjects[idx - 1];
+          const prevProject = projects[idx - 1];
+          if (prevEl && prevProject) {
+            showCompactSideMenu(prevProject, prevEl, true);
+          }
+        } else {
+          hideCompactSideMenu();
+        }
+      }
+    });
+    // Wrapper side-menu (outside overflow) — show "i" on hover or focus
+    el.addEventListener('mouseenter', () => showCompactSideMenu(p, el));
+    el.addEventListener('focus', () => showCompactSideMenu(p, el));
+    el.addEventListener('mousemove', () => {
+      if (compactSideMenu && !compactSideMenu.classList.contains('hidden'))
+        positionCompactSideMenu(el);
+    });
+    el.addEventListener('blur', (e) => {
+      const to = e.relatedTarget;
+      if (to && (el.contains(to) || (compactSideMenu && compactSideMenu.contains(to)))) return;
+      setTimeout(() => {
+        const active = document.activeElement;
+        if (
+          !active ||
+          (!el.contains(active) && !(compactSideMenu && compactSideMenu.contains(active)))
+        )
+          hideCompactSideMenu();
+      }, 10);
     });
     sidebarCompactProjects.appendChild(el);
   });
@@ -301,6 +343,118 @@ if (typeof ResizeObserver !== 'undefined') {
   const sb = document.getElementById('sidebar');
   if (sc) ro.observe(sc);
   if (sb) ro.observe(sb);
+}
+
+// ── Compact side-menu: wrapper outside overflow-hidden sidebar ──
+const compactSideMenu = document.getElementById('compact-side-menu');
+const compactSideMenuBtn = document.getElementById('compact-side-menu-btn');
+let compactSideMenuProject = null;
+
+function positionCompactSideMenu(anchorEl) {
+  if (!compactSideMenu) return;
+  const wrapper = document.getElementById('sidebar-wrapper');
+  if (!wrapper) return;
+  const wrapperRect = wrapper.getBoundingClientRect();
+  const rect = anchorEl.getBoundingClientRect();
+  // Flush, same height as row so no vertical gap
+  const top = rect.top - wrapperRect.top;
+  compactSideMenu.style.top = `${top}px`;
+  compactSideMenu.style.height = `${rect.height}px`;
+}
+
+function showCompactSideMenu(project, anchorEl, shouldFocus) {
+  const sidebar = document.getElementById('sidebar');
+  const isCollapsed =
+    document.documentElement.classList.contains('sidebar-collapsed') ||
+    (sidebar && sidebar.classList.contains('collapsed'));
+  if (!isCollapsed || !compactSideMenu || !compactSideMenuBtn) return;
+  compactSideMenuProject = project.name;
+  compactSideMenuBtn.dataset.name = project.name;
+  positionCompactSideMenu(anchorEl);
+  compactSideMenu.classList.remove('hidden');
+  if (shouldFocus) compactSideMenuBtn.focus();
+}
+
+function hideCompactSideMenu() {
+  if (!compactSideMenu) return;
+  compactSideMenu.classList.add('hidden');
+  compactSideMenuProject = null;
+}
+
+if (compactSideMenuBtn) {
+  compactSideMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (compactSideMenuProject) window.DetailsPanel.toggleProjectDetails(compactSideMenuProject);
+  });
+  compactSideMenuBtn.addEventListener('focus', () => {
+    if (compactSideMenuProject) compactSideMenu.classList.remove('hidden');
+  });
+  compactSideMenuBtn.addEventListener('blur', (e) => {
+    const to = e.relatedTarget;
+    if (to && compactSideMenu && compactSideMenu.contains(to)) return;
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (
+        !active ||
+        (!active.closest('.compact-project') &&
+          !(compactSideMenu && compactSideMenu.contains(active)))
+      )
+        hideCompactSideMenu();
+    }, 10);
+  });
+  compactSideMenuBtn.addEventListener('keydown', (e) => {
+    if (!compactSideMenuProject) return;
+    const projects = [...document.querySelectorAll('.compact-project')];
+    const currentIdx = projects.findIndex((el) =>
+      el.title.startsWith(compactSideMenuProject + ' '),
+    );
+    if (e.key === 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      if (currentIdx >= 0) projects[currentIdx].focus();
+    } else if (e.key === 'Tab' && !e.shiftKey) {
+      e.preventDefault();
+      const next = projects[currentIdx + 1];
+      if (next) {
+        hideCompactSideMenu();
+        next.focus(); // focus handler will show this row's side-menu
+      } else {
+        hideCompactSideMenu();
+        const firstCtrl =
+          document.getElementById('compact-auto-stop-input') ||
+          document.querySelector(
+            '#sidebar-compact-controls button, #sidebar-compact-controls input',
+          );
+        if (firstCtrl) firstCtrl.focus();
+      }
+    }
+  });
+}
+
+// Keep wrapper hover from hiding when moving between row and side-menu
+const sidebarWrapper = document.getElementById('sidebar-wrapper');
+if (sidebarWrapper && compactSideMenu) {
+  sidebarWrapper.addEventListener('mouseleave', (e) => {
+    const to = e.relatedTarget;
+    if (to && (sidebarWrapper.contains(to) || compactSideMenu.contains(to))) return;
+    hideCompactSideMenu();
+  });
+  compactSideMenu.addEventListener('mouseleave', (e) => {
+    const to = e.relatedTarget;
+    if (to && (sidebarWrapper.contains(to) || compactSideMenu.contains(to))) return;
+    hideCompactSideMenu();
+  });
+  compactSideMenu.addEventListener('mouseenter', () => {
+    if (compactSideMenuProject) compactSideMenu.classList.remove('hidden');
+  });
+}
+
+// Hide when hovering wrapper but not a row or the side-menu itself
+if (sidebarWrapper) {
+  sidebarWrapper.addEventListener('mousemove', (e) => {
+    const overRow = !!e.target.closest('.compact-project');
+    const overMenu = !!e.target.closest('#compact-side-menu');
+    if (!overRow && !overMenu) hideCompactSideMenu();
+  });
 }
 
 // ── Panel Tabs ──
@@ -975,9 +1129,24 @@ evtSource.onmessage = (e) => {
     case 'file-change': {
       if (!activeProject || !activeProject.url) break;
       if (data.project && data.project !== activeProject.name) {
+        // Background project — trigger its build quietly, don't touch preview.
         fetch(`/api/projects/${encodeURIComponent(data.project)}/build`, { method: 'POST' }).catch(
           () => {},
         );
+        break;
+      }
+      // Active project file changed — dev servers (vite/next) handle HMR themselves.
+      // Only hard-reload for static projects. For npm/node dev servers, skip the
+      // full iframe reload (it restarts LoadingScreen) and let HMR update in place.
+      const isStatic = activeProject.runType === 'static';
+      if (!isStatic) {
+        console.log(
+          '[file-change] HMR/dev project — skipping hard iframe reload for',
+          data.project,
+        );
+        // No build needed for HMR — vite/next watch themselves. The dedicated
+        // handleProjectBuild now returns {skipped:true} for these, but we can
+        // avoid the request entirely to reduce churn.
         break;
       }
       (async () => {
@@ -986,8 +1155,10 @@ evtSource.onmessage = (e) => {
           await fetch(`/api/projects/${encodeURIComponent(name)}/build`, { method: 'POST' });
         } catch {}
         const t = Date.now();
-        previewFrame.src =
-          activeProject.url + (activeProject.url.includes('?') ? '&' : '?') + '_t=' + t;
+        const next = activeProject.url + (activeProject.url.includes('?') ? '&' : '?') + '_t=' + t;
+        if (previewFrame.src === next) return;
+        console.log('[file-change] hard reload', next);
+        previewFrame.src = next;
       })();
       break;
     }
@@ -1002,7 +1173,25 @@ evtSource.onmessage = (e) => {
         if (data.status === 'running') {
           setStatus('running', 'running');
           projectUrlEl.textContent = data.url;
-          previewFrame.src = data.url;
+          // Only navigate the iframe if it isn't already at that URL — reassigning
+          // the same src still forces a full reload and restarts the LoadingScreen.
+          const cur = previewFrame.src || '';
+          const next = data.url || '';
+          let samePage = false;
+          try {
+            const curU = new URL(cur, window.location.origin);
+            const nextU = new URL(next, window.location.origin);
+            // Same origin+pathname = same page (ignore search/hash/_t)
+            samePage = curU.origin === nextU.origin && curU.pathname === nextU.pathname;
+          } catch {
+            samePage = cur.replace(/([?&])_t=\d+/, '') === next.replace(/([?&])_t=\d+/, '');
+          }
+          if (!samePage && cur !== next) {
+            console.log('[project-status] navigating iframe to', next);
+            previewFrame.src = next;
+          } else {
+            console.log('[project-status] skip reload — already at', next);
+          }
           hideNotice();
         } else if (data.status === 'timeout') {
           clearActivePreview('not responding', 'not responding');
@@ -1074,6 +1263,23 @@ loadActive();
 const compactAutoStopInput = document.getElementById('compact-auto-stop-input');
 const compactStopAll = document.getElementById('compact-stop-all');
 const compactTestAll = document.getElementById('compact-test-all');
+
+if (compactAutoStopInput) {
+  compactAutoStopInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && e.shiftKey) {
+      const compactProjects = [...document.querySelectorAll('.compact-project')];
+      if (compactProjects.length > 0) {
+        e.preventDefault();
+        const lastIdx = compactProjects.length - 1;
+        const lastEl = compactProjects[lastIdx];
+        const lastProject = projects[lastIdx];
+        if (lastEl && lastProject) {
+          showCompactSideMenu(lastProject, lastEl, true);
+        }
+      }
+    }
+  });
+}
 
 // Sync compact auto-stop with main auto-stop
 compactAutoStopInput.addEventListener('change', () => {

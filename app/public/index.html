@@ -22,53 +22,73 @@
 
   <body>
     <div id="app">
-      <aside id="sidebar">
-        <div id="sidebar-header">
-          <button id="sidebar-toggle" aria-label="Toggle sidebar">◀</button>
-          <h1>Projects</h1>
-        </div>
-        <div id="sidebar-body">
-          <div id="project-list"></div>
-          <div id="sidebar-controls">
-            <label id="auto-stop-label">
-              <input type="checkbox" id="auto-stop" checked />
-              <span class="toggle-track">
-                <span class="toggle-knob"></span>
-              </span>
-              Auto-stop project on switch
-            </label>
-            <div id="sidebar-actions">
-              <button id="stop-all" class="sidebar-btn danger" title="Stop all running projects">
-                <span class="btn-icon stop-icon"></span><span class="btn-label">Stop All</span>
+      <div id="sidebar-wrapper">
+        <aside id="sidebar">
+          <div id="sidebar-header">
+            <button id="sidebar-toggle" aria-label="Toggle sidebar">◀</button>
+            <h1>Projects</h1>
+          </div>
+          <div id="sidebar-body">
+            <div id="project-list"></div>
+            <div id="sidebar-controls">
+              <div id="sidebar-actions">
+                <label id="auto-stop-label">
+                  <input
+                    type="checkbox"
+                    id="auto-stop"
+                    title="Auto-stop project on switch"
+                    checked
+                  />
+                  <span class="toggle-track">
+                    <span class="toggle-knob"></span>
+                  </span>
+                </label>
+                <button id="stop-all" class="sidebar-btn danger" title="Stop all running projects">
+                  <span class="btn-icon stop-icon"></span><span class="btn-label">Stop All</span>
+                </button>
+                <button id="test-all" class="sidebar-btn" title="Test all projects">
+                  <span class="btn-icon">▶</span><span class="btn-label">Test All</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="sidebar-compact" aria-label="Projects">
+            <div id="sidebar-compact-projects"></div>
+            <div id="sidebar-compact-controls">
+              <label id="compact-auto-stop" title="Auto-stop project on switch">
+                <input
+                  type="checkbox"
+                  id="compact-auto-stop-input"
+                  title="Auto-stop project on switch"
+                  checked
+                />
+                <span class="toggle-track small">
+                  <span class="toggle-knob"></span>
+                </span>
+              </label>
+              <button
+                id="compact-stop-all"
+                class="compact-ctrl-btn danger"
+                title="Stop all running projects"
+              >
+                <span class="stop-icon"></span>
               </button>
-              <button id="test-all" class="sidebar-btn" title="Test all projects">
-                <span class="btn-icon">▶</span><span class="btn-label">Test All</span>
+              <button id="compact-test-all" class="compact-ctrl-btn" title="Test all projects">
+                ▶
               </button>
             </div>
           </div>
+        </aside>
+        <div
+          id="compact-side-menu"
+          class="hidden"
+          role="menu"
+          aria-label="Compact project actions"
+          tabindex="-1"
+        >
+          <button id="compact-side-menu-btn" aria-label="Details">i</button>
         </div>
-        <div id="sidebar-compact" aria-label="Projects">
-          <div id="sidebar-compact-projects"></div>
-          <div id="sidebar-compact-controls">
-            <label id="compact-auto-stop" title="Auto-stop project on switch">
-              <input type="checkbox" id="compact-auto-stop-input" checked />
-              <span class="toggle-track small">
-                <span class="toggle-knob"></span>
-              </span>
-            </label>
-            <button
-              id="compact-stop-all"
-              class="compact-ctrl-btn danger"
-              title="Stop all running projects"
-            >
-              <span class="stop-icon"></span>
-            </button>
-            <button id="compact-test-all" class="compact-ctrl-btn" title="Test all projects">
-              ▶
-            </button>
-          </div>
-        </div>
-      </aside>
+      </div>
       <main id="main">
         <div id="placeholder">
           <h2>Select a project</h2>
@@ -168,9 +188,13 @@
                 </div>
                 <div id="log-panel-header-right">
                   <span id="log-panel-controls">
-                    <input id="log-filter" type="text" placeholder="Filter..." />
-                    <label id="log-auto-scroll-label" title="Auto-scroll to bottom">
-                      <input type="checkbox" id="log-auto-scroll" checked />
+                    <label id="log-auto-scroll-label">
+                      <input
+                        type="checkbox"
+                        id="log-auto-scroll"
+                        title="Auto-scroll to bottom"
+                        checked
+                      />
                       <span class="toggle-track small">
                         <span class="toggle-knob"></span>
                       </span>
@@ -252,6 +276,7 @@
         <div id="test-all-results"></div>
       </div>
     </div>
+    <div id="compact-tooltip" class="hidden" role="tooltip"></div>
     <script src="/vendor/xterm/xterm.js"></script>
     <script src="/vendor/xterm/xterm-addon-fit.js"></script>
     <script src="/browser-utils/status-utils.js"></script>

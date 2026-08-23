@@ -33,6 +33,26 @@
   background: transparent;
 }
 
+/* Generic focus ring for all focusable elements */
+:focus-visible {
+  outline: 2px solid #d80a65;
+  outline-offset: 2px;
+}
+
+/* Checkbox → toggle track focus ring */
+input[type='checkbox']:focus-visible + .toggle-track {
+  outline: 2px solid #d80a65;
+  outline-offset: 2px;
+}
+
+/* Sidebar buttons focus ring */
+.compact-project:focus-visible,
+.project-item:focus-visible,
+#sidebar-toggle:focus-visible {
+  outline: 2px solid #d80a65;
+  outline-offset: -2px;
+}
+
 html,
 body {
   height: 100%;
@@ -46,9 +66,71 @@ body {
   height: 100vh;
 }
 
+#sidebar-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: min-content;
+  background: #161b22;
+  border-right: 1px solid #30363d;
+}
+
+#compact-side-menu {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  width: 36px;
+  height: 32px;
+  background: #161b22;
+  border: 2px solid #30363d;
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s,
+    visibility 0.15s;
+  z-index: 20;
+  box-shadow: 4px 4px 12px rgba(0, 0, 0, 0.4);
+  margin-left: -1px;
+  /* height/width managed by positionCompactSideMenu() */
+}
+
+#compact-side-menu:not(.hidden) {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+#compact-side-menu-btn {
+  width: calc(100% - 4px);
+  aspect-ratio: 1;
+  background: transparent;
+  border: none;
+  color: #8b949e;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+
+#compact-side-menu-btn:hover {
+  color: #58a6ff;
+  border-color: #58a6ff;
+  background: #30363d;
+}
+
 #sidebar {
-  width: 280px;
-  min-width: 280px;
+  width: 240px;
+  height: 100%;
+  min-width: 240px;
   background: #161b22;
   border-right: 1px solid #30363d;
   display: flex;
@@ -61,6 +143,7 @@ html.sidebar-collapsed #sidebar,
 #sidebar.collapsed {
   width: 42px;
   min-width: 42px;
+  overflow: hidden;
 }
 
 html:not(.startup) #sidebar {
@@ -91,7 +174,6 @@ html.startup *::after {
   align-items: center;
   border-bottom: 1px solid #21262d;
   min-height: 48px;
-  padding: 12px 8px 12px 8px;
   justify-items: center;
   gap: 8px;
 }
@@ -116,6 +198,8 @@ html.startup *::after {
 }
 
 #sidebar-toggle {
+  width: 40px;
+  aspect-ratio: 1;
   background: none;
   border: none;
   color: #8b949e;
@@ -127,11 +211,6 @@ html.startup *::after {
 
 #sidebar-toggle:hover {
   color: #f0f6fc;
-}
-
-#sidebar-toggle:focus-visible {
-  outline: 2px solid #58a6ff;
-  outline-offset: 2px;
 }
 
 html.sidebar-collapsed #sidebar-toggle {
@@ -176,6 +255,7 @@ html.sidebar-collapsed #sidebar-compact {
   overflow-y: auto;
   position: relative;
 }
+
 #project-list::before,
 #project-list::after {
   content: '';
@@ -190,16 +270,19 @@ html.sidebar-collapsed #sidebar-compact {
   display: block;
   flex-shrink: 0;
 }
+
 #project-list::before {
   top: 0;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent);
   margin-bottom: -14px;
 }
+
 #project-list::after {
   bottom: 0;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.25), transparent);
   margin-top: -14px;
 }
+
 #project-list.edge-top::before,
 #project-list.edge-bottom::after {
   opacity: 1;
@@ -243,19 +326,23 @@ html.sidebar-collapsed #sidebar-compact {
   flex-shrink: 0;
   transition: background 0.2s;
 }
+
 .compact-project .dot {
   margin-bottom: 3px;
 }
+
 .project-item .dot.running,
 .compact-project .dot.running {
   background: #3fb950;
   box-shadow: 0 0 6px rgba(63, 185, 80, 0.4);
 }
+
 .project-item .dot.starting,
 .compact-project .dot.starting {
   background: #d29922;
   box-shadow: 0 0 6px rgba(210, 153, 34, 0.4);
 }
+
 .project-item .dot.error,
 .compact-project .dot.error {
   background: #f85149;
@@ -301,7 +388,6 @@ html.sidebar-collapsed #sidebar-compact {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
   width: 100%;
 }
 
@@ -318,14 +404,17 @@ html.sidebar-collapsed #sidebar-compact {
   opacity: 0;
   transition: opacity 0.2s ease;
 }
+
 #sidebar-compact-projects::before {
   top: 0;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent);
 }
+
 #sidebar-compact::after {
   bottom: 0;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.25), transparent);
 }
+
 #sidebar-compact.edge-top::before,
 #sidebar-compact.edge-bottom::after {
   opacity: 1;
@@ -335,6 +424,7 @@ html.sidebar-collapsed #sidebar-compact {
 }
 
 .compact-project {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -342,10 +432,15 @@ html.sidebar-collapsed #sidebar-compact {
   cursor: pointer;
   transition: background 0.15s;
   width: 100%;
+  padding: 8px 0;
+  overflow: visible;
+  z-index: 10;
 }
 
-.compact-project:hover {
+.compact-project:hover,
+.compact-project:focus-visible {
   background: #1c2128;
+  z-index: 10;
 }
 
 .compact-id {
@@ -377,27 +472,51 @@ html.sidebar-collapsed #sidebar-compact {
 }
 
 .compact-details {
-  background: none;
-  border: none;
-  color: #484f58;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 2px 5px;
-  border-radius: 3px;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    color 0.15s,
-    background 0.15s;
-  flex-shrink: 0;
-  font-family: inherit;
-  margin-top: 3px;
+  display: none;
 }
 
-.compact-project:hover .compact-details {
-  opacity: 1;
+/* ── Compact tooltip (fixed, escapes overflow clipping) ── */
+#compact-tooltip {
+  position: fixed;
+  z-index: 1000;
+  background: #21262d;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #c9d1d9;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  white-space: nowrap;
+  line-height: 1.3;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#compact-tooltip.hidden {
+  display: none;
+}
+
+#compact-tooltip::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent;
+  border-right-color: #30363d;
+}
+
+#compact-tooltip::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-right-color: #21262d;
 }
 
 .compact-details:hover {
@@ -522,6 +641,7 @@ html.sidebar-collapsed #sidebar-compact {
   100% {
     opacity: 0.6;
   }
+
   50% {
     opacity: 1;
   }
@@ -537,6 +657,12 @@ html.sidebar-collapsed #sidebar-compact {
 }
 
 .project-item:hover .project-item-actions {
+  opacity: 1;
+}
+
+.project-item:hover .project-item-actions,
+.project-item:focus-within .project-item-actions,
+.project-item:focus .project-item-actions {
   opacity: 1;
 }
 
@@ -607,6 +733,22 @@ html.sidebar-collapsed #sidebar-compact {
     background 0.2s;
 }
 
+.toggle-track:hover {
+  filter: brightness(1.15);
+}
+
+.toggle-track:hover .toggle-knob {
+  filter: brightness(1.15);
+}
+
+input[type='checkbox']:checked + .toggle-track:hover {
+  filter: brightness(1.15);
+}
+
+input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
+  filter: brightness(1.1);
+}
+
 #auto-stop:checked + .toggle-track {
   background: #238636;
 }
@@ -648,7 +790,8 @@ html.sidebar-collapsed #sidebar-compact {
   width: 14px;
   height: 14px;
   flex-shrink: 0;
-  font-size: 12px; /* same glyph size as the compact sidebar buttons */
+  font-size: 12px;
+  /* same glyph size as the compact sidebar buttons */
   line-height: 1;
 }
 
@@ -900,6 +1043,10 @@ html.sidebar-collapsed #sidebar-compact {
   flex-shrink: 0;
 }
 
+#project-url:empty {
+  display: none;
+}
+
 #open-tab {
   background: #21262d;
   color: #c9d1d9;
@@ -1029,7 +1176,8 @@ html.sidebar-collapsed #sidebar-compact {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 48px 6px 12px; /* right padding keeps controls clear of #log-toggle */
+  padding: 6px 48px 6px 12px;
+  /* right padding keeps controls clear of #log-toggle */
   background: #161b22;
   border-bottom: 1px solid #21262d;
   flex-shrink: 0;
@@ -1064,7 +1212,6 @@ html.sidebar-collapsed #sidebar-compact {
   font-size: 11px;
   padding: 3px 8px;
   width: 160px;
-  outline: none;
 }
 
 #log-filter:focus {
@@ -1138,7 +1285,8 @@ html.sidebar-collapsed #sidebar-compact {
 #log-toggle {
   position: absolute;
   right: 12px;
-  top: 6px; /* matches #log-panel-header's top padding */
+  top: 6px;
+  /* matches #log-panel-header's top padding */
   margin: 0;
 }
 
@@ -1291,6 +1439,7 @@ html.sidebar-collapsed #sidebar-compact {
   from {
     transform: translateX(100%);
   }
+
   to {
     transform: translateX(0);
   }
@@ -1300,6 +1449,7 @@ html.sidebar-collapsed #sidebar-compact {
   from {
     transform: translateX(0);
   }
+
   to {
     transform: translateX(100%);
   }
@@ -1575,7 +1725,6 @@ html.sidebar-collapsed #sidebar-compact {
 }
 
 #device-size input:not(:disabled):focus {
-  outline: none;
   border-color: #58a6ff;
 }
 
@@ -1681,6 +1830,7 @@ html.sidebar-collapsed #sidebar-compact {
   max-height: none !important;
   overflow: visible !important;
 }
+
 html.sidebar-collapsed #sidebar-compact,
 #sidebar-compact {
   align-items: stretch !important;
@@ -1701,16 +1851,19 @@ html.sidebar-collapsed #sidebar-compact,
   display: block;
   flex-shrink: 0;
 }
+
 #sidebar-compact-projects::before {
   top: 0;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.25), transparent);
   margin-bottom: -14px;
 }
+
 #sidebar-compact-projects::after {
   bottom: 0;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.25), transparent);
   margin-top: -14px;
 }
+
 #sidebar-compact-projects.edge-top::before,
 #sidebar-compact-projects.edge-bottom::after {
   opacity: 1;
