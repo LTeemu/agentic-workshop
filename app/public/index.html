@@ -12,6 +12,11 @@
       // applies without animating: the browser may paint the default layout
       // before the end-of-body scripts add the saved-state classes.
       document.documentElement.classList.add('startup');
+      try {
+        if (localStorage.getItem('workshop-sidebar-collapsed') === 'true') {
+          document.documentElement.classList.add('sidebar-collapsed');
+        }
+      } catch {}
     </script>
   </head>
 
@@ -24,20 +29,22 @@
         </div>
         <div id="sidebar-body">
           <div id="project-list"></div>
-          <label id="auto-stop-label">
-            <input type="checkbox" id="auto-stop" checked />
-            <span class="toggle-track">
-              <span class="toggle-knob"></span>
-            </span>
-            Auto-stop project on switch
-          </label>
-          <div id="sidebar-actions">
-            <button id="stop-all" class="sidebar-btn danger" title="Stop all running projects">
-              <span class="btn-icon stop-icon"></span><span class="btn-label">Stop All</span>
-            </button>
-            <button id="test-all" class="sidebar-btn" title="Test all projects">
-              <span class="btn-icon">▶</span><span class="btn-label">Test All</span>
-            </button>
+          <div id="sidebar-controls">
+            <label id="auto-stop-label">
+              <input type="checkbox" id="auto-stop" checked />
+              <span class="toggle-track">
+                <span class="toggle-knob"></span>
+              </span>
+              Auto-stop project on switch
+            </label>
+            <div id="sidebar-actions">
+              <button id="stop-all" class="sidebar-btn danger" title="Stop all running projects">
+                <span class="btn-icon stop-icon"></span><span class="btn-label">Stop All</span>
+              </button>
+              <button id="test-all" class="sidebar-btn" title="Test all projects">
+                <span class="btn-icon">▶</span><span class="btn-label">Test All</span>
+              </button>
+            </div>
           </div>
         </div>
         <div id="sidebar-compact" aria-label="Projects">

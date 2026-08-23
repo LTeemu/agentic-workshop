@@ -244,8 +244,25 @@ function handleProjectLogs(name, url, res) {
   return json(res, getLogs(name, limit));
 }
 
-function handleProjectBuild(name, req, res) {
+async function handleProjectBuild(name, req, res) {
   if (req.method !== 'POST') return json(res, { error: 'method not allowed' }, 405);
+  const projectPath = path.join(PROJECTS_DIR, name);
+  // If project has npm build script, prefer it (Vite/Next/etc.) — workshop general fix
+  try {
+    const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');
+    const pkg = JSON.parse(pkgRaw);
+    if (pkg.scripts && pkg.scripts.build) {
+      const { runNpmBuild } = require('./server-utils/project-utils');
+      const logs = [];
+      const logFn = (n, s, t) => logs.push(`[${s}] ${t.trim()}`);
+      try {
+        await runNpmBuild(projectPath, name, logFn);
+        return json(res, { built: true, via: 'npm run build', logs }, 200);
+      } catch (err) {
+        return json(res, { error: `npm run build failed: ${err.message}`, logs }, 400);
+      }
+    }
+  } catch {}
   const result = buildProject(name);
   return json(res, result, result.error ? 400 : 200);
 }

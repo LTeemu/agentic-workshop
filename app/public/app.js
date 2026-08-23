@@ -213,8 +213,18 @@ function renderProjectList() {
     const dotClass = projectDotClass(p.name);
     el.className = 'compact-project' + (dotClass ? ` ${dotClass}` : '');
     el.title = `${p.name}  (${p.runType || p.type || '—'})`;
-    const shortId = p.name.charAt(0).toUpperCase();
-    el.innerHTML = `<span class="dot ${dotClass}"></span><span class="compact-id">${shortId}</span><button class="compact-details" data-name="${p.name}">i</button>`;
+    const abbr = (() => {
+      const parts = p.name.split(/[-_]/).filter(Boolean);
+      return parts
+        .map((s) => s[0].toUpperCase())
+        .join('')
+        .slice(0, 3);
+    })();
+    const abbrHtml = abbr
+      .split('')
+      .map((c) => `<span>${c}</span>`)
+      .join('');
+    el.innerHTML = `<span class="dot ${dotClass}"></span><span class="compact-id" aria-hidden="true">${abbrHtml}</span><button class="compact-details" data-name="${p.name}" aria-label="Details">i</button>`;
     el.addEventListener('click', (e) => {
       if (e.target.closest('.compact-details')) return;
       e.stopPropagation();
@@ -230,6 +240,67 @@ function renderProjectList() {
   stopAllBtn.disabled = !anyRunning;
   compactStopAll.disabled = stopAllBtn.disabled;
   compactTestAll.disabled = testAllBtn.disabled;
+  scheduleEdgesRefresh();
+}
+
+function updateCompactEdges() {
+  const el = document.getElementById('sidebar-compact-projects');
+  if (!el) return;
+  if (el.clientHeight < 1) {
+    el.classList.remove('edge-top', 'edge-bottom');
+    return;
+  }
+  const canScroll = el.scrollHeight > el.clientHeight + 2;
+  el.classList.toggle('edge-top', canScroll && el.scrollTop > 2);
+  el.classList.toggle(
+    'edge-bottom',
+    canScroll && el.scrollTop < el.scrollHeight - el.clientHeight - 2,
+  );
+}
+document.getElementById('sidebar-compact-projects')?.addEventListener('scroll', updateCompactEdges);
+window.addEventListener('resize', updateCompactEdges);
+
+function updateProjectListEdges() {
+  const el = document.getElementById('project-list');
+  if (!el) return;
+  if (el.clientHeight < 1) {
+    el.classList.remove('edge-top', 'edge-bottom');
+    return;
+  }
+  const canScroll = el.scrollHeight > el.clientHeight + 2;
+  el.classList.toggle('edge-top', canScroll && el.scrollTop > 2);
+  el.classList.toggle(
+    'edge-bottom',
+    canScroll && el.scrollTop < el.scrollHeight - el.clientHeight - 2,
+  );
+}
+document.getElementById('project-list')?.addEventListener('scroll', updateProjectListEdges);
+window.addEventListener('resize', updateProjectListEdges);
+
+function refreshAllEdges() {
+  updateProjectListEdges();
+  updateCompactEdges();
+}
+// Re-evaluate after layout (rAF) so clientHeight is accurate after flex/visibility changes
+let _edgesRaf = 0;
+function scheduleEdgesRefresh() {
+  cancelAnimationFrame(_edgesRaf);
+  _edgesRaf = requestAnimationFrame(() => {
+    refreshAllEdges();
+    // second frame catches transitioned height when sidebar collapses/expands
+    requestAnimationFrame(refreshAllEdges);
+  });
+}
+if (typeof ResizeObserver !== 'undefined') {
+  const ro = new ResizeObserver(scheduleEdgesRefresh);
+  const pl = document.getElementById('project-list');
+  const cp = document.getElementById('sidebar-compact-projects');
+  if (pl) ro.observe(pl);
+  if (cp) ro.observe(cp);
+  const sc = document.getElementById('sidebar-compact');
+  const sb = document.getElementById('sidebar');
+  if (sc) ro.observe(sc);
+  if (sb) ro.observe(sb);
 }
 
 // ── Panel Tabs ──
@@ -688,12 +759,8 @@ function applySelectResult(name, result) {
 
     hideNotice();
     if (result.starting) {
-      // Project is spawning — start loading the iframe immediately.
-      // System log events from the server will update the status text
-      // with step-by-step progress (installing, waiting, etc.).
       previewFrame.src = result.url;
     } else {
-      // Static server — ready immediately
       setStatus('running', 'running');
       previewFrame.src = result.url;
     }
@@ -905,13 +972,25 @@ evtSource.onmessage = (e) => {
       loadProjects();
       break;
 
-    case 'file-change':
-      if (activeProject && activeProject.url) {
+    case 'file-change': {
+      if (!activeProject || !activeProject.url) break;
+      if (data.project && data.project !== activeProject.name) {
+        fetch(`/api/projects/${encodeURIComponent(data.project)}/build`, { method: 'POST' }).catch(
+          () => {},
+        );
+        break;
+      }
+      (async () => {
+        const name = activeProject.name;
+        try {
+          await fetch(`/api/projects/${encodeURIComponent(name)}/build`, { method: 'POST' });
+        } catch {}
         const t = Date.now();
         previewFrame.src =
           activeProject.url + (activeProject.url.includes('?') ? '&' : '?') + '_t=' + t;
-      }
+      })();
       break;
+    }
 
     case 'project-status': {
       // Update the status dot for every project, not just the active one.
@@ -1014,16 +1093,22 @@ compactStopAll.disabled = true;
 compactTestAll.disabled = true;
 
 // Sidebar collapse toggle with localStorage persistence
+// html.sidebar-collapsed is set in <head> before first paint so collapsed width
+// is already correct — here we just sync the #sidebar class for its inner rules.
 if (sidebar && sidebarToggle) {
   const saved = localStorage.getItem('workshop-sidebar-collapsed');
   if (saved === 'true') {
     sidebar.classList.add('collapsed');
+    document.documentElement.classList.add('sidebar-collapsed');
     sidebarToggle.setAttribute('aria-label', 'Expand sidebar');
   }
   sidebarToggle.addEventListener('click', () => {
     const isCollapsed = sidebar.classList.toggle('collapsed');
+    document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
     sidebarToggle.setAttribute('aria-label', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
     localStorage.setItem('workshop-sidebar-collapsed', isCollapsed);
+    scheduleEdgesRefresh();
+    setTimeout(scheduleEdgesRefresh, 220);
   });
 }
 
