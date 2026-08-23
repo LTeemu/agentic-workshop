@@ -28,4 +28,4 @@ Be concise. No repetition or filler language.
 - **Dependencies:** avoid adding. Prefer the standard library or well-maintained FOSS.
 - **Comments:** Only when the code takes longer to understand than to explain. If a comment saves the next dev from re-deriving intent, write it. Otherwise, let the code speak. No commented-out code without a removal condition attached.
 - **Architecture:** keep it simple; composition over inheritance; separate I/O, logic, presentation.
-- **Workshop:** projects live under `projects/`. Dashboard: `http://localhost:3000` (`node app/server.js`). Iframe port = DJB2 hash of project name (`4001–4999`) — use for the main page.
+- **Workshop:** projects live under `projects/`. Dashboard: `http://localhost:3000` (`node app/server.js`). Iframe port = DJB2 hash of project name (`4001–4999`) — use for the main page. App is embedded in the dashboard iframe so don't block it with `X-Frame-Options`/CSP `frame-ancestors`.
