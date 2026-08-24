@@ -1,6 +1,6 @@
 ﻿/**
  * Terminal panel — real shell via xterm + server PTY.
- * Self-contained; expects window.ResizeUtils.
+ * Self-contained; expects window.Workshop.Utils.ResizeUtils (legacy: window.ResizeUtils).
  */
 (function () {
   'use strict';
@@ -13,7 +13,6 @@
     (typeof Terminal !== 'undefined' ? Terminal : null) || window.Terminal || self.Terminal;
   const XFitAddon =
     (typeof FitAddon !== 'undefined' ? FitAddon : null) || window.FitAddon || self.FitAddon;
-  const terminalTab = document.getElementById('terminal-tab');
   const terminalContainer = document.getElementById('terminal-container');
   const terminalOpenCodeBtn = document.getElementById('terminal-opencode');
   const TERMINAL_ID_KEY = 'workshop-terminal-id';
@@ -47,6 +46,7 @@
   }
   function initTerminal() {
     if (termInstance || terminalStarting) return;
+    if (!terminalContainer) return;
     terminalStarting = true;
     try {
       const Ctor = XTerm || window.Terminal || self.Terminal;
@@ -80,12 +80,22 @@
         },
       });
       const FitCtor = XFitAddon || window.FitAddon || self.FitAddon;
+      if (!FitCtor || typeof FitCtor.FitAddon !== 'function')
+        throw new Error('xterm FitAddon not loaded');
       termFit = new FitCtor.FitAddon();
       termInstance.loadAddon(termFit);
       termInstance.open(terminalContainer);
       termInstance.onData(sendTerminalInput);
       fitTerminal();
       startTerminalSession();
+    } catch (err) {
+      if (termInstance && typeof termInstance.write === 'function') {
+        try {
+          termInstance.write(
+            '\r\n\x1b[31mTerminal init failed: ' + (err.message || err) + '\x1b[0m\r\n',
+          );
+        } catch {}
+      }
     } finally {
       terminalStarting = false;
     }
@@ -94,7 +104,13 @@
     if (terminalSessionPending) return;
     terminalSessionPending = true;
     try {
-      const savedId = localStorage.getItem(TERMINAL_ID_KEY);
+      const savedId = (() => {
+        try {
+          return localStorage.getItem(TERMINAL_ID_KEY);
+        } catch {
+          return null;
+        }
+      })();
       if (savedId) {
         const probe = await probeSession(savedId);
         if (probe.state) {
@@ -102,25 +118,34 @@
           attachToSession(savedId, probe.state.openCodeCommand);
           return;
         }
-        if (probe.gone) localStorage.removeItem(TERMINAL_ID_KEY);
+        if (probe.gone)
+          try {
+            localStorage.removeItem(TERMINAL_ID_KEY);
+          } catch {}
         else throw new Error('cannot reach the dashboard server');
       }
       await createFreshSession();
     } catch (err) {
-      terminalOpenCodeBtn.disabled = true;
-      termInstance.write('\r\n\x1b[31mFailed to start shell: ' + err.message + '\x1b[0m\r\n');
+      if (terminalOpenCodeBtn) terminalOpenCodeBtn.disabled = true;
+      if (termInstance)
+        termInstance.write(
+          '\r\n\x1b[31mFailed to start shell: ' + (err.message || err) + '\x1b[0m\r\n',
+        );
     } finally {
       terminalSessionPending = false;
     }
   }
   async function createFreshSession() {
+    if (!termInstance) throw new Error('terminal not initialized');
     const data = await api('/api/terminal', {
       method: 'POST',
       body: JSON.stringify({ cols: termInstance.cols, rows: termInstance.rows }),
     });
     if (data.error) throw new Error(data.error);
     if (!data.id) throw new Error('server returned no session id');
-    localStorage.setItem(TERMINAL_ID_KEY, data.id);
+    try {
+      localStorage.setItem(TERMINAL_ID_KEY, data.id);
+    } catch {}
     termInstance.write('\x1b[2J\x1b[H');
     attachToSession(data.id, data.openCodeCommand);
   }
@@ -141,7 +166,7 @@
   function attachToSession(id, command) {
     terminalId = id;
     openCodeCommand = command || 'opencode2';
-    terminalOpenCodeBtn.disabled = false;
+    if (terminalOpenCodeBtn) terminalOpenCodeBtn.disabled = false;
     fitTerminal();
     openTerminalStream();
   }
@@ -153,7 +178,7 @@
     terminalId = null;
     openCodeCommand = null;
     setOpenCodeButton(false);
-    terminalOpenCodeBtn.disabled = true;
+    if (terminalOpenCodeBtn) terminalOpenCodeBtn.disabled = true;
   }
   function openTerminalStream() {
     if (terminalStream) terminalStream.close();
@@ -167,10 +192,21 @@
       } catch {
         return;
       }
-      if (ev.type === 'data') termInstance.write(ev.data);
+      if (typeof ev.type !== 'string') return;
+      if (typeof ev.data !== 'string' && ev.type !== 'opencode' && ev.data !== undefined) {
+        // data/replay/restart/exit expect string; drop malformed
+        if (
+          ev.type === 'data' ||
+          ev.type === 'replay' ||
+          ev.type === 'restart' ||
+          ev.type === 'exit'
+        )
+          return;
+      }
+      if (ev.type === 'data') termInstance.write(String(ev.data ?? ''));
       else if (ev.type === 'replay') {
         termInstance.write('\x1b[2J\x1b[H');
-        termInstance.write(ev.data);
+        termInstance.write(String(ev.data ?? ''));
       } else if (ev.type === 'restart') {
         termInstance.write('\x1b[2J\x1b[H');
         termInstance.write(
@@ -224,6 +260,7 @@
     }
   }
   function setOpenCodeButton(running) {
+    if (!terminalOpenCodeBtn) return;
     const isRunning = running === true;
     const wasHidden = terminalOpenCodeBtn.classList.contains('hidden');
     terminalOpenCodeBtn.classList.toggle('hidden', isRunning);
@@ -236,14 +273,15 @@
     setOpenCodeButton(probe.state.running);
     return probe.state;
   }
-  terminalOpenCodeBtn.addEventListener('click', async () => {
+  terminalOpenCodeBtn?.addEventListener('click', async () => {
     if (!terminalId) return;
     const state = await syncOpenCodeState();
     if (state && state.running) return;
-    terminalOpenCodeBtn.disabled = true;
+    if (terminalOpenCodeBtn) terminalOpenCodeBtn.disabled = true;
     sendTerminalInput('\x03' + openCodeCommand + '\r');
     setTimeout(() => {
-      if (!terminalOpenCodeBtn.classList.contains('hidden')) terminalOpenCodeBtn.disabled = false;
+      if (terminalOpenCodeBtn && !terminalOpenCodeBtn.classList.contains('hidden'))
+        terminalOpenCodeBtn.disabled = false;
     }, 1500);
   });
   function fitTerminal() {
@@ -258,7 +296,11 @@
     if (terminalId && (termInstance.cols !== cols || termInstance.rows !== rows))
       sendResize(termInstance.cols, termInstance.rows);
   }
-  window.ResizeUtils.watchResize(terminalContainer, fitTerminal, 150);
+  const _ResizeUtils =
+    (window.Workshop && window.Workshop.Utils && window.Workshop.Utils.ResizeUtils) ||
+    window.ResizeUtils;
+  if (terminalContainer && _ResizeUtils)
+    _ResizeUtils.watchResize(terminalContainer, fitTerminal, 150);
   const panelApi = {
     initTerminal,
     fitTerminal,
@@ -266,10 +308,14 @@
       return termInstance;
     },
   };
+  window.Workshop = window.Workshop || {};
+  window.Workshop.Terminal = panelApi;
+  // Legacy aliases — deprecated, use Workshop.Terminal
   window.WorkshopTerminal = panelApi;
   window.TerminalPanel = panelApi;
   // Keep `new Terminal()` working for xterm while also exposing `Terminal.initTerminal`.
   // Attach panel API onto the xterm constructor instead of overwriting it.
+  // Canonical global remains Workshop.Terminal; window.Terminal stays the xterm ctor for compat.
   if (XTerm && typeof XTerm === 'function') {
     Object.assign(XTerm, panelApi);
     try {
@@ -280,11 +326,16 @@
         configurable: true,
       });
     } catch {}
-    window.Terminal = XTerm;
-    try {
-      self.Terminal = XTerm;
-    } catch {}
-  } else {
+    // Do not overwrite window.Terminal with the panel — keep xterm ctor.
+    // Expose xterm ctor via Workshop.XTerm for explicit use if needed.
+    window.Workshop.XTerm = XTerm;
+    if (!window.Terminal || window.Terminal === panelApi) {
+      window.Terminal = XTerm;
+      try {
+        self.Terminal = XTerm;
+      } catch {}
+    }
+  } else if (!window.Terminal) {
     window.Terminal = panelApi;
   }
   window.addEventListener('workshop:panel-tab', (e) => {

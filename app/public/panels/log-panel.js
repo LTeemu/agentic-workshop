@@ -1,6 +1,6 @@
 ﻿/**
  * Log panel — buffered logs, filter, resize, tab coordination.
- * Depends on window.FormatUtils, window.ResizeUtils.
+ * Depends on window.Workshop.Utils.FormatUtils (legacy: window.FormatUtils), window.Workshop.Utils.ResizeUtils.
  */
 (function () {
   'use strict';
@@ -19,7 +19,9 @@
   const LOG_TAB_KEY = 'workshop-log-tab';
   const LOG_MIN_HEIGHT = 180;
   const PANEL_ANIMATION_MS = 200;
-  const { stripAnsi, escapeHtml } = window.FormatUtils;
+  const { stripAnsi, escapeHtml } =
+    (window.Workshop && window.Workshop.Utils && window.Workshop.Utils.FormatUtils) ||
+    window.FormatUtils;
   let logBuffers = {}; // {project: [{ts,stream,line}]}
   let logVisible = false;
   let logCollapseTimer = null;
@@ -27,25 +29,32 @@
     resizeStartY = 0,
     resizeStartHeight = 0;
   function savedLogHeight() {
-    const h = parseInt(localStorage.getItem(LOG_HEIGHT_KEY), 10);
-    return Number.isFinite(h) ? Math.max(LOG_MIN_HEIGHT, h) : 200;
+    try {
+      const h = parseInt(localStorage.getItem(LOG_HEIGHT_KEY), 10);
+      return Number.isFinite(h) ? Math.max(LOG_MIN_HEIGHT, h) : 200;
+    } catch {
+      return 200;
+    }
   }
   function restoreLogHeight() {
+    if (!logPanel) return;
     logPanel.style.height = savedLogHeight() + 'px';
   }
   function collapsedLogHeight() {
-    return logPanelHeader.offsetHeight + 1;
+    return (logPanelHeader ? logPanelHeader.offsetHeight : 32) + 1;
   }
   function commitLogPanelHeight() {
+    if (!logPanel) return;
     logPanel.style.height = logPanel.getBoundingClientRect().height + 'px';
   }
   function animateLogPanelHeightTo(px) {
+    if (!logPanel) return;
     void logPanel.offsetHeight;
     logPanel.style.height = px + 'px';
   }
   function setLogPanelOpen(open) {
     logVisible = open;
-    logToggle.textContent = open ? '\u25BC' : '\u25B2';
+    if (logToggle) logToggle.textContent = open ? '\u25BC' : '\u25B2';
   }
   function cancelLogCollapse() {
     if (logCollapseTimer) {
@@ -54,6 +63,7 @@
     }
   }
   function showLogPanel() {
+    if (!logPanel) return;
     cancelLogCollapse();
     commitLogPanelHeight();
     logPanel.classList.remove('collapsed');
@@ -63,6 +73,7 @@
     if (proj) renderLogs(proj);
   }
   function hideLogPanel() {
+    if (!logPanel) return;
     if (logPanel.classList.contains('collapsed') || logCollapseTimer) {
       setLogPanelOpen(false);
       return;
@@ -76,51 +87,65 @@
     }, PANEL_ANIMATION_MS);
   }
   function renderLogs(projectName) {
+    if (!logOutput) return;
     const name = projectName || (window.activeProject && window.activeProject.name);
     if (!name) return;
     const buffer = logBuffers[name] || [];
-    const filter = (logFilter.value || '').toLowerCase();
+    const filter = (logFilter?.value || '').toLowerCase();
     let html = '';
     for (const entry of buffer) {
-      if (filter && !entry.line.toLowerCase().includes(filter)) continue;
+      const line = entry && typeof entry.line === 'string' ? entry.line : String(entry.line ?? '');
+      if (filter && !line.toLowerCase().includes(filter)) continue;
       const cls =
         entry.stream === 'stderr' ? 'log-stderr' : entry.stream === 'system' ? 'log-system' : '';
-      html +=
-        '<span class="log-line ' + cls + '">' + escapeHtml(stripAnsi(entry.line)) + '\n</span>';
+      html += '<span class="log-line ' + cls + '">' + escapeHtml(stripAnsi(line)) + '\n</span>';
     }
     logOutput.innerHTML = html;
-    if (logAutoScroll.checked) logOutput.scrollTop = logOutput.scrollHeight;
+    if (logAutoScroll?.checked) logOutput.scrollTop = logOutput.scrollHeight;
   }
   function appendLogLines(project, stream, lines) {
+    if (!project || !Array.isArray(lines)) return;
     if (!logBuffers[project]) logBuffers[project] = [];
-    for (const line of lines) logBuffers[project].push({ ts: Date.now(), stream, line });
+    for (const line of lines) {
+      if (typeof line !== 'string') continue;
+      logBuffers[project].push({ ts: Date.now(), stream, line });
+    }
     if (logBuffers[project].length > 1000) logBuffers[project] = logBuffers[project].slice(-1000);
     if (window.activeProject && window.activeProject.name === project) renderLogs(project);
   }
-  logToggle.addEventListener('click', () => {
+  logToggle?.addEventListener('click', () => {
     if (logVisible) {
       hideLogPanel();
-      localStorage.setItem(LOG_VISIBLE_KEY, '0');
+      try {
+        localStorage.setItem(LOG_VISIBLE_KEY, '0');
+      } catch {}
     } else {
       showLogPanel();
-      localStorage.setItem(LOG_VISIBLE_KEY, '1');
+      try {
+        localStorage.setItem(LOG_VISIBLE_KEY, '1');
+      } catch {}
     }
   });
   logFilter?.addEventListener('input', () => {
     const p = window.activeProject && window.activeProject.name;
     if (p) renderLogs(p);
   });
-  logClear.addEventListener('click', () => {
+  logClear?.addEventListener('click', () => {
     const p = window.activeProject && window.activeProject.name;
     if (p && logBuffers[p]) {
       logBuffers[p] = [];
-      logOutput.innerHTML = '';
+      if (logOutput) logOutput.innerHTML = '';
     }
   });
-  restoreLogHeight();
-  resizeHandle.addEventListener('pointerdown', (e) => {
+  try {
+    restoreLogHeight();
+  } catch {}
+  resizeHandle?.addEventListener('pointerdown', (e) => {
+    if (!logPanel) return;
     e.preventDefault();
-    resizeHandle.setPointerCapture(e.pointerId);
+    try {
+      resizeHandle.setPointerCapture(e.pointerId);
+    } catch {}
     isResizing = true;
     logPanel.classList.add('no-transition');
     if (logCollapseTimer) {
@@ -134,7 +159,7 @@
     document.body.style.userSelect = 'none';
   });
   document.addEventListener('pointermove', (e) => {
-    if (!isResizing) return;
+    if (!isResizing || !logPanel) return;
     const dy = resizeStartY - e.clientY;
     const nh = Math.max(LOG_MIN_HEIGHT, resizeStartHeight + dy);
     logPanel.style.height = nh + 'px';
@@ -142,49 +167,71 @@
   function endResize() {
     if (!isResizing) return;
     isResizing = false;
-    logPanel.classList.remove('no-transition');
+    if (logPanel) logPanel.classList.remove('no-transition');
     document.body.style.cursor = '';
     document.body.style.userSelect = '';
-    const h = logPanel.style.height;
-    if (h) localStorage.setItem(LOG_HEIGHT_KEY, parseInt(h, 10));
+    const h = logPanel ? logPanel.style.height : '';
+    if (h)
+      try {
+        localStorage.setItem(LOG_HEIGHT_KEY, parseInt(h, 10));
+      } catch {}
   }
   document.addEventListener('pointerup', endResize);
   document.addEventListener('pointercancel', endResize);
   function bumpPanelHeight() {
+    if (!logPanel) return;
     const h = parseInt(logPanel.style.height, 10) || 0;
     if (h < LOG_MIN_HEIGHT) {
       logPanel.style.height = LOG_MIN_HEIGHT + 'px';
-      localStorage.setItem(LOG_HEIGHT_KEY, LOG_MIN_HEIGHT);
+      try {
+        localStorage.setItem(LOG_HEIGHT_KEY, LOG_MIN_HEIGHT);
+      } catch {}
     }
   }
   function activatePanelTab(tab) {
-    for (const btn of panelTabs.querySelectorAll('.panel-tab')) {
-      const active = btn.dataset.tab === tab;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', String(active));
+    if (panelTabs) {
+      for (const btn of panelTabs.querySelectorAll('.panel-tab')) {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', String(active));
+      }
     }
-    logPanel.classList.toggle('terminal-active', tab === 'terminal');
-    terminalTab.classList.toggle('hidden', tab !== 'terminal');
+    if (logPanel) logPanel.classList.toggle('terminal-active', tab === 'terminal');
+    if (terminalTab) terminalTab.classList.toggle('hidden', tab !== 'terminal');
   }
   function setPanelTab(tab) {
     activatePanelTab(tab);
-    localStorage.setItem(LOG_TAB_KEY, tab);
+    try {
+      localStorage.setItem(LOG_TAB_KEY, tab);
+    } catch {}
     if (!logVisible) showLogPanel();
-    localStorage.setItem(LOG_VISIBLE_KEY, '1');
+    try {
+      localStorage.setItem(LOG_VISIBLE_KEY, '1');
+    } catch {}
     bumpPanelHeight();
     if (tab === 'terminal')
       window.dispatchEvent(new CustomEvent('workshop:panel-tab', { detail: 'terminal' }));
   }
-  panelTabs.addEventListener('click', (e) => {
+  panelTabs?.addEventListener('click', (e) => {
     const btn = e.target.closest('.panel-tab');
     if (btn) setPanelTab(btn.dataset.tab);
   });
-  // Restore saved panel state
-  if (localStorage.getItem(LOG_VISIBLE_KEY) === '1') {
-    const t = localStorage.getItem(LOG_TAB_KEY);
-    setPanelTab(t === 'terminal' ? 'terminal' : 'logs');
+  // Restore saved panel state — defer until all panels (terminal.js) have registered
+  // their workshop:panel-tab listeners (log-panel.js loads before terminal.js).
+  function restoreSavedPanel() {
+    try {
+      if (localStorage.getItem(LOG_VISIBLE_KEY) === '1') {
+        const t = localStorage.getItem(LOG_TAB_KEY);
+        setPanelTab(t === 'terminal' ? 'terminal' : 'logs');
+      }
+    } catch {}
   }
-  window.LogPanel = {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(restoreSavedPanel, 0));
+  } else {
+    setTimeout(restoreSavedPanel, 0);
+  }
+  const logPanelApi = {
     appendLogLines,
     renderLogs,
     showLogPanel,
@@ -199,6 +246,9 @@
       logBuffers = v;
     },
   };
-  // Expose for app.js SSE handling
+  window.Workshop = window.Workshop || {};
+  window.Workshop.LogPanel = logPanelApi;
+  // Legacy globals — deprecated, use Workshop.LogPanel
+  window.LogPanel = logPanelApi;
   window._logPanel = { appendLogLines, renderLogs };
 })();

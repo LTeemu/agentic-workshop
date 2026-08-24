@@ -32,7 +32,7 @@
             <div id="project-list"></div>
             <div id="sidebar-controls">
               <div id="sidebar-actions">
-                <label id="auto-stop-label">
+                <label id="auto-stop-label" title="Auto-stop project on switch">
                   <input
                     type="checkbox"
                     id="auto-stop"
@@ -188,7 +188,13 @@
                 </div>
                 <div id="log-panel-header-right">
                   <span id="log-panel-controls">
-                    <label id="log-auto-scroll-label">
+                    <input
+                      id="log-filter"
+                      type="text"
+                      placeholder="Filter..."
+                      title="Filter logs"
+                    />
+                    <label id="log-auto-scroll-label" title="Auto-scroll to bottom">
                       <input
                         type="checkbox"
                         id="log-auto-scroll"

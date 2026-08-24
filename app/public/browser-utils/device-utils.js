@@ -7,7 +7,11 @@
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();
   } else {
-    root.DeviceUtils = factory();
+    const api = factory();
+    root.DeviceUtils = api;
+    root.Workshop = root.Workshop || {};
+    root.Workshop.Utils = root.Workshop.Utils || {};
+    root.Workshop.Utils.DeviceUtils = api;
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';

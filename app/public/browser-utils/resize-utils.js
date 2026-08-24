@@ -7,7 +7,11 @@
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();
   } else {
-    root.ResizeUtils = factory();
+    const api = factory();
+    root.ResizeUtils = api;
+    root.Workshop = root.Workshop || {};
+    root.Workshop.Utils = root.Workshop.Utils || {};
+    root.Workshop.Utils.ResizeUtils = api;
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
@@ -19,6 +23,7 @@
    * Returns a cleanup function.
    */
   function watchResize(container, callback, delayMs, observerCtor, target) {
+    if (!container || typeof callback !== 'function') return () => {};
     const ctor = observerCtor || (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
     const resizeTarget = target || (typeof self !== 'undefined' ? self : null);
     let timer = null;
@@ -27,9 +32,17 @@
       timer = setTimeout(callback, delayMs);
     };
     if (ctor) {
-      const observer = new ctor(schedule);
-      observer.observe(container);
-      return () => observer.disconnect();
+      try {
+        const observer = new ctor(schedule);
+        observer.observe(container);
+        return () => {
+          try {
+            observer.disconnect();
+          } catch {}
+        };
+      } catch {
+        // fall through to resize listener
+      }
     }
     if (!resizeTarget || typeof resizeTarget.addEventListener !== 'function') {
       return () => {};

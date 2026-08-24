@@ -250,26 +250,29 @@ async function handleProjectBuild(name, req, res) {
   // If the project is currently running via dev/HMR (vite/next), skip the heavy
   // `npm run build` — HMR already reflects file changes live and a build would
   // force a full iframe reload, which is exactly the mantle loop.
+  // Check if HMR is active — reuse cached running map from top import, avoid double require/parse
+  let cachedPkg = null;
   try {
-    const { getRunningProjects, getActive } = require('./project-manager');
     const running = getRunningProjects()[name];
     const active = getActive();
     const isActiveDev =
       active && active.name === name && active.runType && active.runType !== 'static';
     const isRunning = !!running;
     if (isActiveDev || isRunning) {
-      // Probe package.json: if it has a `dev` script, we assume HMR is active.
       const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');
-      const pkg = JSON.parse(pkgRaw);
-      if (pkg.scripts && pkg.scripts.dev) {
+      cachedPkg = JSON.parse(pkgRaw);
+      if (cachedPkg.scripts && cachedPkg.scripts.dev) {
         return json(res, { built: false, via: 'hmr', skipped: true }, 200);
       }
     }
   } catch {}
   // If project has npm build script, prefer it (Vite/Next/etc.) — workshop general fix
   try {
-    const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');
-    const pkg = JSON.parse(pkgRaw);
+    let pkg = cachedPkg;
+    if (!pkg) {
+      const pkgRaw = fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8');
+      pkg = JSON.parse(pkgRaw);
+    }
     if (pkg.scripts && pkg.scripts.build) {
       const { runNpmBuild } = require('./server-utils/project-utils');
       const logs = [];

@@ -1,6 +1,7 @@
 ﻿/**
  * Device emulation view — preview frame sizing, presets, drag, persistence.
- * Depends on window.DeviceUtils, window.ResizeUtils.
+ * Depends on window.Workshop.Utils.DeviceUtils (legacy: window.DeviceUtils),
+ * window.Workshop.Utils.ResizeUtils (legacy: window.ResizeUtils).
  */
 (function () {
   'use strict';
@@ -27,7 +28,9 @@
     rotateState,
     paddedSize,
     ratioLabel,
-  } = window.DeviceUtils;
+  } =
+    (window.Workshop && window.Workshop.Utils && window.Workshop.Utils.DeviceUtils) ||
+    window.DeviceUtils;
   let deviceState = readDeviceState();
   function readDeviceState() {
     try {
@@ -37,59 +40,75 @@
     }
   }
   function persistDeviceState() {
-    localStorage.setItem(DEVICE_STATE_KEY, JSON.stringify(deviceState));
+    try {
+      localStorage.setItem(DEVICE_STATE_KEY, JSON.stringify(deviceState));
+    } catch {}
   }
   function clearPreviewInlineStyles() {
+    if (!previewFrame) return;
     previewFrame.style.width = '';
     previewFrame.style.height = '';
     previewFrame.style.transform = '';
   }
   function applyDeviceView() {
+    if (!frameContainer || !deviceFrame || !previewFrame) return;
     const { mode } = deviceState;
     const emulated = mode !== 'fit';
     const presetMode = Boolean(DEVICE_PRESETS[mode]);
     frameContainer.classList.toggle('emulated', emulated);
-    deviceHandles.classList.toggle('hidden', !emulated);
-    deviceRotate.disabled = !emulated;
-    for (const btn of devicePresets.querySelectorAll('.device-preset')) {
-      btn.classList.toggle('active', btn.dataset.preset === mode);
-      const preset = DEVICE_PRESETS[btn.dataset.preset];
-      if (!preset) continue;
-      const orient = btn.dataset.preset === mode ? deviceState.orientation : 'portrait';
-      const dims = orient === 'landscape' ? { width: preset.height, height: preset.width } : preset;
-      const label = btn.dataset.preset[0].toUpperCase() + btn.dataset.preset.slice(1);
-      btn.title =
-        label +
-        ' \u2014 content at real device pixels (' +
-        dims.width +
-        '\u00d7' +
-        dims.height +
-        '); the % badge shows the current fit zoom.';
-    }
+    if (deviceHandles) deviceHandles.classList.toggle('hidden', !emulated);
+    if (deviceRotate) deviceRotate.disabled = !emulated;
+    if (devicePresets)
+      for (const btn of devicePresets.querySelectorAll('.device-preset')) {
+        btn.classList.toggle('active', btn.dataset.preset === mode);
+        const preset = DEVICE_PRESETS[btn.dataset.preset];
+        if (!preset) continue;
+        const orient = btn.dataset.preset === mode ? deviceState.orientation : 'portrait';
+        const dims =
+          orient === 'landscape' ? { width: preset.height, height: preset.width } : preset;
+        const label = btn.dataset.preset[0].toUpperCase() + btn.dataset.preset.slice(1);
+        btn.title =
+          label +
+          ' \u2014 content at real device pixels (' +
+          dims.width +
+          '\u00d7' +
+          dims.height +
+          '); the % badge shows the current fit zoom.';
+      }
     if (!emulated) {
       deviceFrame.style.width = '';
       deviceFrame.style.height = '';
       clearPreviewInlineStyles();
-      deviceWidthInput.disabled = true;
-      deviceHeightInput.disabled = true;
-      deviceWidthInput.value = '';
-      deviceHeightInput.value = '';
-      deviceSize.title = 'Fit fills the preview pane \u2014 use Custom to change size.';
-      deviceScale.classList.add('hidden');
+      if (deviceWidthInput) {
+        deviceWidthInput.disabled = true;
+        deviceWidthInput.value = '';
+      }
+      if (deviceHeightInput) {
+        deviceHeightInput.disabled = true;
+        deviceHeightInput.value = '';
+      }
+      if (deviceSize)
+        deviceSize.title = 'Fit fills the preview pane \u2014 use Custom to change size.';
+      if (deviceScale) deviceScale.classList.add('hidden');
       return;
     }
     if (presetMode) {
       const base = presetBase(deviceState);
-      deviceWidthInput.value = base.width;
-      deviceHeightInput.value = base.height;
-      deviceWidthInput.disabled = true;
-      deviceHeightInput.disabled = true;
+      if (deviceWidthInput) {
+        deviceWidthInput.value = base.width;
+        deviceWidthInput.disabled = true;
+      }
+      if (deviceHeightInput) {
+        deviceHeightInput.value = base.height;
+        deviceHeightInput.disabled = true;
+      }
       const label = mode[0].toUpperCase() + mode.slice(1);
-      deviceSize.title =
-        label +
-        ' is locked to ' +
-        ratioLabel(base.width, base.height) +
-        ' aspect ratio \u2014 use Custom to change';
+      if (deviceSize)
+        deviceSize.title =
+          label +
+          ' is locked to ' +
+          ratioLabel(base.width, base.height) +
+          ' aspect ratio \u2014 use Custom to change';
       const rect = frameContainer.getBoundingClientRect();
       const size = emulatedSize(deviceState, rect.width, rect.height);
       deviceFrame.style.width = size.width + 'px';
@@ -97,14 +116,20 @@
       previewFrame.style.width = base.width + 'px';
       previewFrame.style.height = base.height + 'px';
       previewFrame.style.transform = 'scale(' + size.scale + ')';
-      deviceScale.textContent = Math.round(size.scale * 100) + '%';
-      deviceScale.classList.remove('hidden');
+      if (deviceScale) {
+        deviceScale.textContent = Math.round(size.scale * 100) + '%';
+        deviceScale.classList.remove('hidden');
+      }
     } else {
-      deviceWidthInput.value = deviceState.width;
-      deviceHeightInput.value = deviceState.height;
-      deviceWidthInput.disabled = false;
-      deviceHeightInput.disabled = false;
-      deviceSize.title = '';
+      if (deviceWidthInput) {
+        deviceWidthInput.value = deviceState.width;
+        deviceWidthInput.disabled = false;
+      }
+      if (deviceHeightInput) {
+        deviceHeightInput.value = deviceState.height;
+        deviceHeightInput.disabled = false;
+      }
+      if (deviceSize) deviceSize.title = '';
       const rect = frameContainer.getBoundingClientRect();
       const size = emulatedSize(deviceState, rect.width, rect.height);
       deviceFrame.style.width = size.width + 'px';
@@ -112,8 +137,10 @@
       previewFrame.style.width = deviceState.width + 'px';
       previewFrame.style.height = deviceState.height + 'px';
       previewFrame.style.transform = 'scale(' + size.scale + ')';
-      deviceScale.textContent = Math.round(size.scale * 100) + '%';
-      deviceScale.classList.remove('hidden');
+      if (deviceScale) {
+        deviceScale.textContent = Math.round(size.scale * 100) + '%';
+        deviceScale.classList.remove('hidden');
+      }
     }
   }
   function setDeviceMode(mode) {
@@ -139,11 +166,11 @@
     applyDeviceView();
     persistDeviceState();
   }
-  devicePresets.addEventListener('click', (e) => {
+  devicePresets?.addEventListener('click', (e) => {
     const btn = e.target.closest('.device-preset');
     if (btn && btn.dataset.preset) setDeviceMode(btn.dataset.preset);
   });
-  deviceRotate.addEventListener('click', () => {
+  deviceRotate?.addEventListener('click', () => {
     if (deviceState.mode === 'fit') return;
     deviceState = rotateState(deviceState);
     applyDeviceView();
@@ -151,21 +178,24 @@
   });
   function commitDeviceInput() {
     if (deviceState.mode !== 'custom') return;
-    const w = Number(deviceWidthInput.value),
-      h = Number(deviceHeightInput.value);
+    const w = Number(deviceWidthInput?.value),
+      h = Number(deviceHeightInput?.value);
     deviceState.width = clampDimension(w);
     deviceState.height = clampDimension(h);
     applyDeviceView();
     persistDeviceState();
   }
-  deviceWidthInput.addEventListener('change', commitDeviceInput);
-  deviceHeightInput.addEventListener('change', commitDeviceInput);
+  deviceWidthInput?.addEventListener('change', commitDeviceInput);
+  deviceHeightInput?.addEventListener('change', commitDeviceInput);
   let deviceDrag = null;
   function startDeviceDrag(e) {
-    const edge = e.target.dataset.edge;
+    const edge = e.target?.dataset?.edge;
+    if (!edge) return;
     const cursor = edge === 'e' ? 'ew-resize' : edge === 's' ? 'ns-resize' : 'nwse-resize';
     deviceDrag = { edge, startX: e.clientX, startY: e.clientY, ...deviceState };
-    e.target.setPointerCapture(e.pointerId);
+    try {
+      e.target.setPointerCapture(e.pointerId);
+    } catch {}
     e.preventDefault();
     document.body.style.cursor = cursor;
     document.body.style.userSelect = 'none';
@@ -199,14 +229,24 @@
   document.addEventListener('pointermove', moveDeviceDrag);
   document.addEventListener('pointerup', endDeviceDrag);
   document.addEventListener('pointercancel', endDeviceDrag);
-  deviceHandles.addEventListener('pointerdown', startDeviceDrag);
-  window.ResizeUtils.watchResize(frameContainer, applyDeviceView, 100);
-  applyDeviceView();
-  window.DeviceView = {
+  deviceHandles?.addEventListener('pointerdown', startDeviceDrag);
+  const _ResizeUtilsDV =
+    (window.Workshop && window.Workshop.Utils && window.Workshop.Utils.ResizeUtils) ||
+    window.ResizeUtils;
+  if (frameContainer && _ResizeUtilsDV)
+    _ResizeUtilsDV.watchResize(frameContainer, applyDeviceView, 100);
+  try {
+    applyDeviceView();
+  } catch {}
+  const deviceViewApi = {
     applyDeviceView,
     setDeviceMode,
     get state() {
       return deviceState;
     },
   };
+  window.Workshop = window.Workshop || {};
+  window.Workshop.DeviceView = deviceViewApi;
+  // Legacy — deprecated, use Workshop.DeviceView
+  window.DeviceView = deviceViewApi;
 })();
