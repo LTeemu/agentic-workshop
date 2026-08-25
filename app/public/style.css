@@ -39,6 +39,39 @@
   outline-offset: 2px;
 }
 
+/* Default style for text/number inputs — matches #log-filter */
+input[type='text'],
+input[type='number'] {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  color: #c9d1d9;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+input[type='text']:focus,
+input[type='number']:focus {
+  border-color: #58a6ff;
+}
+
+input[type='text']::placeholder,
+input[type='number']::placeholder {
+  color: #484f58;
+}
+
+/* Remove increment step arrows from number inputs */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 /* Checkbox → toggle track focus ring */
 input[type='checkbox']:focus-visible + .toggle-track {
   outline: 2px solid #d80a65;
@@ -554,35 +587,57 @@ html.sidebar-collapsed #sidebar-compact {
   pointer-events: none;
 }
 
-#compact-auto-stop .toggle-track {
+/* Shared toggle — same rendered footprint as .compact-ctrl-btn (~34×21 at 42px sidebar), never stretches parent */
+#compact-auto-stop,
+#log-auto-scroll-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 34px;
+  aspect-ratio: 1.6 / 1;
+  cursor: pointer;
+  font-size: 0;
+  line-height: 0;
+}
+
+#compact-auto-stop .toggle-track,
+#log-auto-scroll-label .toggle-track {
   position: relative;
-  width: 28px;
-  height: 16px;
+  width: 100%;
+  height: 100%;
   background: #30363d;
+  border: 1px solid #30363d;
   border-radius: 4px;
   transition: background 0.2s;
   flex-shrink: 0;
 }
 
-#compact-auto-stop .toggle-knob {
+#compact-auto-stop .toggle-knob,
+#log-auto-scroll-label .toggle-knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
+  top: 50%;
+  left: 3px;
+  width: 15px;
+  height: 15px;
   background: #8b949e;
   border-radius: 3px;
+  transform: translateY(-50%);
   transition:
     transform 0.2s,
     background 0.2s;
 }
 
-#compact-auto-stop-input:checked + .toggle-track {
+#compact-auto-stop-input:checked + .toggle-track,
+#log-auto-scroll:checked + .toggle-track {
   background: #238636;
+  border-color: #238636;
 }
 
-#compact-auto-stop-input:checked + .toggle-track .toggle-knob {
-  transform: translateX(12px);
+#compact-auto-stop-input:checked + .toggle-track .toggle-knob,
+#log-auto-scroll:checked + .toggle-track .toggle-knob {
+  transform: translateY(-50%) translateX(11px);
   background: #fff;
 }
 
@@ -1176,14 +1231,14 @@ input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 48px 6px 12px;
-  /* right padding keeps controls clear of #log-toggle */
+  padding: 6px 56px 6px 12px;
+  /* 56px keeps the absolute #log-toggle clear + breathing room */
   background: #161b22;
   border-bottom: 1px solid #21262d;
   flex-shrink: 0;
-  gap: 4px 8px;
+  gap: 8px 12px;
   flex-wrap: wrap;
-  min-height: 35px;
+  min-height: 40px;
 }
 
 #log-panel-header-left,
@@ -1191,7 +1246,7 @@ input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
 #log-panel-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 #log-panel-header-left {
@@ -1205,31 +1260,17 @@ input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
 }
 
 #log-filter {
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  color: #c9d1d9;
-  font-size: 11px;
-  padding: 3px 8px;
   width: 160px;
+  min-width: 120px;
+  flex: 1 1 auto;
 }
 
-#log-filter:focus {
-  border-color: #58a6ff;
+#log-panel-controls {
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
-#log-filter::placeholder {
-  color: #484f58;
-}
-
-#log-auto-scroll-label {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-size: 0;
-  line-height: 0;
-}
-
+#compact-auto-stop input,
 #log-auto-scroll-label input {
   position: absolute;
   opacity: 0;
@@ -1238,46 +1279,24 @@ input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
   pointer-events: none;
 }
 
-#log-auto-scroll-label .toggle-track.small {
-  width: 28px;
-  height: 16px;
-  border-radius: 3px;
-}
-
-#log-auto-scroll-label .toggle-track.small .toggle-knob {
-  width: 12px;
-  height: 12px;
-  top: 2px;
-  left: 2px;
-  border-radius: 2px;
-}
-
-#log-auto-scroll:checked + .toggle-track.small {
-  background: #238636;
-}
-
-#log-auto-scroll:checked + .toggle-track.small .toggle-knob {
-  transform: translateX(12px);
-  background: #fff;
-}
-
 #log-clear,
 #log-toggle {
-  background: none;
+  background: #21262d;
   border: 1px solid #30363d;
-  color: #8b949e;
+  color: #c9d1d9;
   cursor: pointer;
   font-size: 11px;
-  padding: 2px 8px;
+  padding: 4px 10px;
   border-radius: 4px;
   line-height: 1.4;
   flex-shrink: 0;
+  white-space: nowrap;
+  min-width: max-content;
 }
 
 #log-clear:hover,
 #log-toggle:hover {
-  background: #1c2128;
-  color: #c9d1d9;
+  background: #30363d;
 }
 
 /* Pin the toggle to the top-right so it never wraps with the controls on
@@ -1714,18 +1733,8 @@ input[type='checkbox']:checked + .toggle-track:hover .toggle-knob {
 }
 
 #device-size input {
-  width: 56px;
-  background: #21262d;
-  color: #c9d1d9;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 11px;
-  text-align: right;
-}
-
-#device-size input:not(:disabled):focus {
-  border-color: #58a6ff;
+  width: 42px;
+  text-align: center;
 }
 
 #device-size input:disabled {

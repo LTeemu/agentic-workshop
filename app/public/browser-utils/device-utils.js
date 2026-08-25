@@ -27,10 +27,10 @@
   const MAX_DEVICE_SIZE = 4096;
   const MIN_FILL = 0.5; // presets zoom between fully fitted and half of the fit
 
-  /** Clamp a dimension to the allowed device-size range. */
+  /** Clamp a dimension to the allowed device-size range, snapped to whole px. */
   function clampDimension(value) {
     if (!Number.isFinite(value)) return MIN_DEVICE_SIZE;
-    return Math.min(MAX_DEVICE_SIZE, Math.max(MIN_DEVICE_SIZE, value));
+    return Math.min(MAX_DEVICE_SIZE, Math.max(MIN_DEVICE_SIZE, Math.round(value)));
   }
 
   /** Clamp a preset fill factor to [MIN_FILL, 1]. */

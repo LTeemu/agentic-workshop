@@ -350,15 +350,26 @@ function showCompactSideMenu(project, anchorEl, shouldFocus) {
     document.documentElement.classList.contains('sidebar-collapsed') ||
     (sidebar && sidebar.classList.contains('collapsed'));
   if (!isCollapsed || !compactSideMenu || !compactSideMenuBtn) return;
+  cancelCompactSideMenuHide();
   compactSideMenuProject = project.name;
   compactSideMenuBtn.dataset.name = project.name;
+  compactSideMenuBtn.title = 'Project details';
   positionCompactSideMenu(anchorEl);
   compactSideMenu.classList.remove('hidden');
   if (shouldFocus) compactSideMenuBtn.focus();
 }
 
+let compactSideMenuHideTimer = null;
+function cancelCompactSideMenuHide() {
+  clearTimeout(compactSideMenuHideTimer);
+}
+function scheduleCompactSideMenuHide(delay = 130) {
+  clearTimeout(compactSideMenuHideTimer);
+  compactSideMenuHideTimer = setTimeout(hideCompactSideMenu, delay);
+}
 function hideCompactSideMenu() {
   if (!compactSideMenu) return;
+  clearTimeout(compactSideMenuHideTimer);
   compactSideMenu.classList.add('hidden');
   compactSideMenuProject = null;
 }
@@ -415,7 +426,11 @@ if (compactSideMenuBtn) {
   });
 }
 
-// Keep wrapper hover from hiding when moving between row and side-menu
+// Keep menu from flickering when moving from a row over the scrollbar gap
+// to the side menu. Instead of an invisible bridge overlay (which blocks
+// scrollbar hover/thumbs), use a short delayed hide so the brief gap
+// over the scrollbar doesn't hide the menu. Scrollbar remains fully
+// interactive — hover highlights, click/drag still hit the native scrollbar.
 const sidebarWrapper = document.getElementById('sidebar-wrapper');
 if (sidebarWrapper && compactSideMenu) {
   sidebarWrapper.addEventListener('mouseleave', (e) => {
@@ -426,19 +441,30 @@ if (sidebarWrapper && compactSideMenu) {
   compactSideMenu.addEventListener('mouseleave', (e) => {
     const to = e.relatedTarget;
     if (to && (sidebarWrapper.contains(to) || compactSideMenu.contains(to))) return;
-    hideCompactSideMenu();
+    scheduleCompactSideMenuHide(80);
   });
   compactSideMenu.addEventListener('mouseenter', () => {
+    cancelCompactSideMenuHide();
     if (compactSideMenuProject) compactSideMenu.classList.remove('hidden');
   });
 }
 
-// Hide when hovering wrapper but not a row or the side-menu itself
 if (sidebarWrapper) {
   sidebarWrapper.addEventListener('mousemove', (e) => {
     const overRow = !!e.target.closest('.compact-project');
     const overMenu = !!e.target.closest('#compact-side-menu');
-    if (!overRow && !overMenu) hideCompactSideMenu();
+    if (overRow || overMenu) {
+      cancelCompactSideMenuHide();
+      return;
+    }
+    // Over scrollbar gutter or other dead zone inside the scroll container:
+    // don't hide immediately — give the pointer time to reach the side menu.
+    const overScrollArea = !!e.target.closest('#sidebar-compact-projects');
+    if (overScrollArea) {
+      scheduleCompactSideMenuHide(180);
+      return;
+    }
+    hideCompactSideMenu();
   });
 }
 
