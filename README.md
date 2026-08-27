@@ -358,3 +358,11 @@ The dashboard starts projects using the detected configuration, installs missing
 ## Known Issues
 
 - Embedded opencode terminal visual often breaks when refreshing page while agents work, requiring resize/re-render trigger and may lose pointer events requiring restart or may linger after /exit requiring clear.
+
+## Future Ideas
+
+- Restricted agent workflow that works consistently and doesn't cause them to get stuck.
+
+## Preview
+
+<img width="900" alt="Screenshot 2026-08-27 Workshop Preview" src="https://github.com/user-attachments/assets/aa74d480-fe4e-4028-89e0-ea78f10c14df" />
