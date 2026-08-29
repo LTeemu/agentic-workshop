@@ -171,6 +171,41 @@ function validateSkill(skillPath) {
   return issues;
 }
 
+// ── Permission Evaluation ──────────────────────────────
+
+/**
+ * Wildcard-match a permission resource pattern against a value.
+ * Mirrors OpenCode rule matcher: `*` matches any run of chars (incl. `/`),
+ * `?` one char. A pattern ending in " *" also matches the bare command.
+ */
+function resourceMatches(pattern, value) {
+  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  const wildcards = escaped.replace(/\*/g, '.*').replace(/\?/g, '.');
+  const alternatives = [wildcards];
+  if (pattern.endsWith(' *')) {
+    alternatives.push(escaped.slice(0, -2));
+  }
+  return new RegExp(`^(?:${alternatives.join('|')})$`, 'i').test(value);
+}
+
+/**
+ * Resolve effective effect for an action/resource by last-match-wins —
+ * the same semantics OpenCode applies to the agent's permission rules.
+ * Broad rules first, specific exceptions after; last matching rule wins.
+ */
+function getEffectivePermission(agent, action, resource = '*') {
+  const content = readFile(path.join(AGENTS_DIR, `${agent}.md`));
+  const fm = parseFrontmatter(content ?? '');
+  const perms = Array.isArray(fm?.permissions) ? fm.permissions : [];
+  let effect;
+  for (const p of perms) {
+    if (p.action === action && resourceMatches(p.resource ?? '*', resource)) {
+      effect = p.effect;
+    }
+  }
+  return effect;
+}
+
 // ── Safe Reading ─────────────────────────────────────
 
 /** Read file, return content string or null if missing. */
@@ -215,6 +250,8 @@ module.exports = {
   validateAgentConfig,
   validateSkill,
   readFile,
+  resourceMatches,
+  getEffectivePermission,
   toolCall,
   taskCall,
 };

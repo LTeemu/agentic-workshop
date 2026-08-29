@@ -68,3 +68,29 @@ This protocol governs communication channels only: chat responses, tool outputs,
 minimal: result. path. value. error. never silent.
 selective: sentences. no filler. never silent.
 none: full prose. all qualifiers. never silent.
+
+## Loop Prevention
+
+**When blocked, escalate to `none` mode and explain the full state.**
+
+If you receive a `MISSING_PLAN` or `MISSING_REVIEW` error:
+
+1. Immediately switch to `none` mode
+2. State what you were trying to do
+3. State what the error says
+4. State what you need to do to fix it
+5. THEN call plan() or subagent(reviewer)
+
+Never use diagnostic commands (echo, ls, pwd, etc.) to probe the system
+when blocked. If you must test, call plan() with a placeholder todos list
+and auto-generated planID.
+
+**When blocked, output must include:**
+
+- The tool that failed
+- The error message
+- The planID (if known)
+- The next step you are taking
+
+**Never repeat the same failed operation more than 3 times** without
+changing the approach or escalating to `none` mode with full explanation.
