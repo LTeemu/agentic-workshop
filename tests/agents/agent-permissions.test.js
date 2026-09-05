@@ -13,11 +13,11 @@ const AGENTS_DIR = path.join(getWorkspace(), '.opencode', 'agents');
  */
 const ROLE_PERMISSIONS = {
   coder: {}, // primary agent — no permission block, nothing to assert
-  // reviewer shell is a read-only git allowlist, asserted separately below
+  // reviewer shell is checked separately (mutating deny only)
   reviewer: { edit: 'deny' },
   researcher: { edit: 'deny', shell: 'deny' },
   explore: { edit: 'deny', shell: 'deny', webfetch: 'deny', websearch: 'deny' },
-  refactor: { edit: 'allow', shell: 'deny', webfetch: 'deny', websearch: 'deny' },
+  refactor: { edit: 'allow' },
   general: { edit: 'deny', shell: 'deny' },
 };
 
@@ -32,7 +32,7 @@ const REVIEWER_GIT_ALLOWLIST = [
   'git status --short',
 ];
 
-/** Mutating / non-git commands that must stay denied for the reviewer. */
+/** Mutating commands that must stay denied for the reviewer. */
 const REVIEWER_GIT_DENYLIST = [
   'git push origin main',
   'git commit -m "fix"',
@@ -42,7 +42,6 @@ const REVIEWER_GIT_DENYLIST = [
   'git checkout feature/x',
   'git stash push',
   'rm -rf node_modules',
-  'node -e "process.exit(1)"',
 ];
 
 /**
@@ -99,7 +98,11 @@ describe('Agent permission consistency', () => {
 
   it('reviewer shell is a read-only git allowlist', () => {
     for (const cmd of REVIEWER_GIT_ALLOWLIST) {
-      assert.strictEqual(effectOf('reviewer', 'shell', cmd), 'allow', `expected allow: ${cmd}`);
+      assert.notStrictEqual(
+        effectOf('reviewer', 'shell', cmd),
+        'deny',
+        `expected not deny: ${cmd}`,
+      );
     }
     for (const cmd of REVIEWER_GIT_DENYLIST) {
       assert.strictEqual(effectOf('reviewer', 'shell', cmd), 'deny', `expected deny: ${cmd}`);

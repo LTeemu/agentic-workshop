@@ -19,15 +19,13 @@ A live control panel for spinning up, previewing, and testing any project in the
 
 **Sidebar** — Lists all projects with type badges (`npm`, `static`, `Python`, etc.), running indicators, and active-project state. Click a project to start and preview it; click it again to stop it. The sidebar can be collapsed into compact mode, and its state is persisted. The per-project details panel shows the description, npm scripts with copy controls, dependencies, and development dependencies.
 
-**Live preview** — Displays the running project in a sandboxed iframe. The preview automatically reloads when files change and shows startup progress and error states in a central overlay. A device-emulation toolbar switches the preview to fixed phone or tablet sizes, with a custom mode for drag-by-hand or typed dimensions — preset sizes lock the device aspect ratio — portrait fills the pane height, landscape fills the width, scalable down to half that axis — while custom sizes resize freely with the pane scrolling when needed; the chosen mode persists across sessions. An **Open in Tab** action is available for external browsing.
+**Live preview** — Displays the running project in a sandboxed iframe. The preview automatically reloads when files change and shows startup progress and error states in a central overlay. A device-emulation toolbar offers preset phone/tablet sizes and a custom resizable mode; the chosen mode persists across sessions. An **Open in Tab** action is available for external browsing.
 
-**Log panel** — A collapsible and resizable panel with real-time log streaming over SSE. Output is color-coded by type (`stdout`, `stderr`, and `system`) and supports text filtering, an auto-scroll toggle, and clearing. The panel height persists across sessions.
+**Log panel** — Collapsible/resizable panel with real-time SSE streaming. Output is color-coded by type (`stdout`/`stderr`/`system`), with text filtering, auto-scroll toggle, clearing, and persisted height.
 
-**Terminal** — Provides a real shell session spawned with `node-pty` and rendered with `xterm.js`. It uses PowerShell on Windows and `$SHELL` on Unix. Terminal output streams over SSE, while input and resize events are sent through JSON requests. A shortcut launches the `opencode2` TUI in the same session. The shell respawns in place after a rate-limited crash, and sessions survive page refreshes through an output replay buffer.
+**Terminal** — Real shell via `node-pty` + `xterm.js` (PowerShell on Windows, `$SHELL` on Unix). Output streams over SSE, input/resize via JSON, shortcut launches `opencode2` TUI, rate-limited respawn, and replay buffer survives refresh. Requires `npm install` (`node-pty` pre-approved via `allowScripts`).
 
-The terminal requires `npm install` because of its native `node-pty` dependency. The native build is pre-approved through the committed `allowScripts` configuration in `package.json`.
-
-**Testing** — Provides a **Run Tests** action for individual projects and a **Test All** action for running tests across the sandbox. Each project declares its test command in `package.json` under `scripts.test`, regardless of the project’s programming language. The dashboard reads and executes the configured script directly, bypassing npm to avoid unnecessary lifecycle overhead. A results modal displays pass/fail status per project, expandable output, and summary counts.
+**Testing** — **Run Tests** per project and **Test All** across sandbox. Each project declares its test command in `package.json` under `scripts.test` (any language). Dashboard executes it directly, bypassing npm lifecycle overhead. Modal shows pass/fail per project with expandable output and summary.
 
 **Project management** — Automatically detects common run configurations, including `package.json` scripts, `server.js`, and `index.html`. It can install missing dependencies, build projects on demand, and create or delete projects through the API. Deleted projects are automatically backed up under `_backups/`.
 
@@ -36,64 +34,31 @@ The terminal requires `npm install` because of its native `node-pty` dependency.
 - **Node.js**: >= 18
 - **OpenCode CLI**: `opencode2` (OpenCode V2 beta)
 
-The workspace targets OpenCode V2. Use the `opencode2` CLI, not the V1 `opencode` command.
-
-Install the OpenCode V2 CLI globally:
-
-```bash
-npm install -g @opencode-ai/cli@next
-```
-
-See the [OpenCode V2 documentation](https://opencode.ai/v2/docs) for additional information.
+Targets OpenCode V2 (`opencode2`, not V1 `opencode`): `npm i -g @opencode-ai/cli@next` — see [docs](https://opencode.ai/v2/docs).
 
 ## Quick Start
 
-Install the workshop dependencies:
+Install:
 
 ```bash
-npm install
+npm install          # includes node-pty + @opencode-ai/plugin via postinstall (allowScripts pre-approved)
 ```
 
-This installs the dashboard dependencies, including:
-
-- `node-pty` for the embedded terminal;
-- `@opencode-ai/plugin` in `.opencode` through the package `postinstall` setup.
-
-The native `node-pty` build is pre-approved through the committed `allowScripts` configuration in `package.json`.
-
-Start the dashboard server:
+Start:
 
 ```bash
-node app/server.js
+node app/server.js   # http://localhost:3000
 ```
 
-Open the dashboard:
-
-```text
-http://localhost:3000
-```
-
-Verify that OpenCode V2 is installed:
+Verify:
 
 ```bash
 opencode2 --version
-```
-
-Check the dashboard health endpoint:
-
-```bash
 opencode2 api get /api/health
+opencode2 api get "/api/plugin?location[directory]=<absolute-path>" # location[directory] required — else checks global context
 ```
 
-Verify that the workspace plugin is loaded:
-
-```bash
-opencode2 api get "/api/plugin?location[directory]=<absolute-path-to-workspace>"
-```
-
-The `location[directory]` query parameter is required. Without it, OpenCode checks the global project context instead of this workspace.
-
-> **Note:** The `default_agent` setting may not take effect in OpenCode V2. If the wrong agent is selected after launching OpenCode, run `/agents` and select **coder** manually.
+> **Note:** `default_agent` may not take effect — if wrong agent selected, `/agents` → **coder**.
 
 ## Project Structure
 
@@ -173,17 +138,11 @@ The terminal endpoints require the `node-pty` dependency.
 
 ## Agent Workspace
 
-This workspace configures [OpenCode V2](https://opencode.ai) with specialized agent roles, shared skills, workspace commands, and automated workflow guardrails.
-
-The workspace configuration allows the same agentic workflow to be used across all projects without separate per-project setup.
+Configures [OpenCode V2](https://opencode.ai) with specialized roles, skills, commands, and guardrails — same workflow for all projects, no per-project setup.
 
 ### Workspace Commands
 
-The following commands are defined in `opencode.json`:
-
-- `/review` — Runs `@reviewer` against changed files.
-- `/clean` — Runs `@reviewer`, then `@refactor`, to remove duplication and perform structural cleanup.
-- `/research` — Runs `@researcher` to investigate documentation or web resources.
+Defined in `opencode.json`: `/review` (`@reviewer`), `/clean` (`@reviewer` → `@refactor`), `/research` (`@researcher`).
 
 ### Agent Roles
 
@@ -209,7 +168,7 @@ This optional reconnaissance stage helps the coder understand the relevant code 
 
 #### 2. Task Planning
 
-The planning format is defined in `.opencode/agents/coder.md`.
+The planning format is defined in `.opencode/agents/coder.md`. Explores codebase/web and formulates a plan containing scoped tasks, asks confirmation/changes with `question` tool.
 
 The coder uses role-prefixed plan entries:
 
@@ -229,61 +188,19 @@ The `plan-enforcer` plugin enforces the subagent validation gate described in "P
 - `Reviewer:` entries are delegated to `@reviewer`.
 - `Refactor:` entries are delegated to `@refactor`.
 
-Subagents are read-only except for `@refactor`, which can edit files for structural cleanup. The `@reviewer` agent may additionally run read-only Git commands such as:
-
-```text
-git diff
-git show
-git rev-parse
-git log
-git status
-```
-
-These commands are used to scope reviews against a baseline commit.
+Subagents are read-only except `@refactor` (edits). `@reviewer` may run read-only git (`diff`/`show`/`rev-parse`/`log`/`status`) to scope reviews to a baseline.
 
 ### Plan Guardrails
 
-The `plan-enforcer` plugin (`.opencode/plugins/plan-enforcer.js`) enforces a structural rule:
-
-| Gate             | Rule                                                                                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| Agent validation | `task()` and `subagent()` calls only accept registered, active agents with the appropriate subagent mode |
+`plan-enforcer` (`plugins/plan-enforcer.js`) enforces: `task()`/`subagent()` only accept registered, active subagent types.
 
 ### Verification Pipeline
 
-For non-trivial code changes, `@coder` follows this pipeline:
-
-1. **Assess scope** — Trivial changes, such as a one-line fix, comment update, rename, or CSS-only change, may skip the pipeline.
-2. **Review** — Spawn `@reviewer` to audit the changes against the baseline commit from `git rev-parse HEAD`.
-3. **Refactor** — Spawn `@refactor` if review identifies structural or duplication issues.
-4. **Test** — Run the relevant project or workshop tests when a test suite exists for the changed files.
-5. **Fix** — Fix failing tests and rerun them, up to three times.
+Non-trivial changes: **Assess scope** (trivial: one-line/comment/rename/CSS-only may skip) → **Review** vs baseline `git rev-parse HEAD` → **Refactor** if flagged → **Test** relevant suites → **Fix** (up to 3×).
 
 ### How It Is Wired
 
-`opencode.json` configures the workspace by:
-
-- setting **coder** as the default agent;
-- loading shared instructions from `AGENTS.md`;
-- registering agents and skills;
-- enabling the `plan-enforcer` plugin;
-- registering workspace slash commands such as `/research`, `/review`, and `/clean`.
-
-The instruction hierarchy is:
-
-```text
-system prompt → AGENTS.md → per-agent file
-```
-
-For example, `coder.md` adds the coding agent’s role-prefixed planning format and post-code verification pipeline on top of the shared rules in `AGENTS.md`.
-
-Verify that the plugin is loaded for this workspace:
-
-```bash
-opencode2 api get "/api/plugin?location[directory]=<absolute-path-to-workspace>"
-```
-
-The `location[directory]` query parameter is required. Without it, OpenCode checks the global project context instead of this workspace.
+`opencode.json`: `default_agent: coder`, `AGENTS.md` as shared instructions, agents/skills, `plan-enforcer`, commands `/research`/`/review`/`/clean`. Hierarchy: `system → AGENTS.md → per-agent file` (`coder.md` adds planning + pipeline). Verify: `opencode2 api get "/api/plugin?location[directory]=<absolute-path>"`.
 
 ## Testing
 
@@ -321,14 +238,14 @@ The dashboard reads the configured test script and executes it directly, avoidin
 
 ## Git Hooks
 
-The committed hooks under `.githooks/` provide local validation before commits:
+Pre-commit via `.githooks/`:
 
-- Format staged files with Prettier.
-- Run project tests when project files change.
-- Run agent tests when agent, OpenCode, or related test configuration changes.
-- Run workshop tests when files under `app/` or `tests/workshop/` change.
-- Scope validation to the affected files where possible.
-- Skip duplicate execution when a broader test suite has already covered the affected files.
+- Prettier on staged files
+- Project tests on `projects/*` change
+- Agent tests on `agents/`/`opencode.json`/test config change
+- Workshop tests on `app/`/`tests/workshop/` change
+- Scoped to affected files where possible
+- Skips duplicate when broader suite already covered
 
 ## Configuration Files
 
@@ -345,15 +262,7 @@ The committed hooks under `.githooks/` provide local validation before commits:
 
 ## Project Detection
 
-The dashboard detects common project configurations, including:
-
-- npm projects with scripts in `package.json`;
-- static projects containing `index.html`;
-- Node.js projects with a `server.js` entry point;
-- projects with configured build and test scripts;
-- projects whose dependencies have not yet been installed.
-
-The dashboard starts projects using the detected configuration, installs missing dependencies when necessary, builds projects on demand, and exposes their output through the log panel and live preview.
+Detects `package.json` scripts, `index.html` (static), `server.js`, build/test scripts, and missing deps. Starts via detected config, installs/builds as needed, exposes via logs/preview.
 
 ## Known Issues
 
