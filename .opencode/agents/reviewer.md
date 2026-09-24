@@ -1,7 +1,7 @@
 ---
 description: Reviews code for duplication, DRY violations, broken logic, unhandled errors, naming, long functions, and test coverage. Read-only — never edits files.
 mode: subagent
-model: opencode/muse-spark-1.2-contributor-free#high
+model: opencode/muse-spark-1.3-contributor-free#high
 permissions:
   - action: edit
     resource: '*'

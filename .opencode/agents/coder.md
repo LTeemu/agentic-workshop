@@ -1,7 +1,7 @@
 ---
 description: Primary coding agent. Writes clean, DRY, maintainable code with zero duplication. Use for all development work.
 mode: primary
-model: opencode/muse-spark-1.2-contributor-free#high
+model: opencode/muse-spark-1.3-contributor-free#high
 permissions:
   - action: question
     resource: '*'
