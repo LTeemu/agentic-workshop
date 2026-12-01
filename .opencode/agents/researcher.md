@@ -1,7 +1,7 @@
 ---
 description: Web research — docs, APIs, libraries, and best practices. Use when you need external information not in the local codebase. Synthesizes findings for other agents.
 mode: subagent
-model: opencode/mimo-v2.6-flash-free
+model: opencode/deepseek-v4.1-flash-free#high
 permissions:
   - action: edit
     resource: '*'

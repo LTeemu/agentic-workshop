@@ -44,6 +44,10 @@ Install:
 npm install          # includes node-pty + @opencode-ai/plugin via postinstall (allowScripts pre-approved)
 ```
 
+Configure models:
+
+Currently uses OpenCode free models, which can be discontinued. If one is unavailable, pick a replacement from https://opencode.ai/inference/v1/models or another connected provider, and update `model` in `opencode.json` (root default — variants aren't retained there) and the `model:` line in each `.opencode/agents/*.md` (add a variant only if the model supports one).
+
 Start:
 
 ```bash
